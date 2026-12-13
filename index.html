@@ -39,7 +39,7 @@
 
         button:active { transform: scale(0.96); }
 
-        input, select {
+        input, select, textarea {
             background: rgba(15, 23, 42, 0.8);
             border: 1px solid rgba(255, 255, 255, 0.2);
             color: white;
@@ -524,6 +524,26 @@
         </div>
     </main>
 
+    <!-- Notes modal -->
+    <div id="notesModal" class="modal-backdrop" onclick="closeNotesModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center mb-5">
+                <div>
+                    <h3 class="text-lg font-black uppercase tracking-wider text-green-400">Anteckningar</h3>
+                    <p id="notesModalName" class="text-sm text-gray-400 font-bold mt-0.5"></p>
+                </div>
+                <button onclick="closeNotesModal()" class="text-gray-400 active:text-white">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <textarea id="notesInput" placeholder="T.ex. alltid back, bra på hörnor..." class="w-full p-3 rounded-xl outline-none resize-none mb-5" rows="5"></textarea>
+            <div class="flex gap-2">
+                <button onclick="clearNotes()" class="py-3 px-4 bg-red-600/20 border border-red-500/40 text-red-400 font-black uppercase text-xs tracking-widest rounded-xl active:bg-red-600/40">Rensa</button>
+                <button onclick="saveNotes()" class="flex-1 py-3 bg-green-600 text-white font-black uppercase text-xs tracking-widest rounded-xl active:bg-green-700">Spara</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Club modal -->
     <div id="clubModal" class="modal-backdrop" onclick="closeClubModal(event)">
         <div class="modal-content" onclick="event.stopPropagation()">
@@ -631,6 +651,7 @@
         let coachAllowMultiple = false;
         let editTarget = null;
         let editingLevel = 'blue';
+        let notesTargetId = null;
 
         // --- Match mode state ---
         let appMode = 'training';
@@ -858,6 +879,8 @@
                 const checkIcon = p.present
                     ? `<div class="w-7 h-7 rounded-full bg-green-500 flex items-center justify-center shrink-0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>`
                     : `<div class="w-7 h-7 rounded-full border-2 border-gray-600 shrink-0"></div>`;
+                const hasNotes = !!p.notes;
+                const notesBtnColor = hasNotes ? 'text-green-400' : 'text-gray-600';
                 return `
                 <div class="${presentClass} flex items-center justify-between gap-3 bg-slate-800/60 p-3 rounded-xl border-l-4 border-${levelColor} cursor-pointer transition-opacity"
                     onmousedown="handlePressStart(event, 'player', ${p.id})"
@@ -871,6 +894,12 @@
                     ${checkIcon}
                     <span class="player-name font-bold text-sm flex-1 truncate">${escapeHtml(p.name)}</span>
                     <span class="text-[8px] uppercase font-black px-2 py-1 rounded badge-${p.level} shrink-0">${levelLabel}</span>
+                    <button class="shrink-0 p-1.5 rounded-lg ${notesBtnColor} active:bg-white/10 transition-colors"
+                        onclick="event.stopPropagation(); openNotesModal(${p.id})"
+                        onmousedown="event.stopPropagation()"
+                        ontouchstart="event.stopPropagation()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    </button>
                 </div>`;
             }).join('');
         }
@@ -1078,6 +1107,45 @@
             else removeCoach(editTarget.id);
             closeEditModal();
             showToast('RADERAD!');
+        }
+
+        // --- Player notes ---
+        function openNotesModal(playerId) {
+            const p = players.find(x => x.id === playerId);
+            if (!p) return;
+            notesTargetId = playerId;
+            document.getElementById('notesModalName').innerText = p.name;
+            document.getElementById('notesInput').value = p.notes || '';
+            document.getElementById('notesModal').classList.add('open');
+            setTimeout(() => document.getElementById('notesInput').focus(), 100);
+        }
+
+        function closeNotesModal(event) {
+            if (event && event.target !== event.currentTarget) return;
+            document.getElementById('notesModal').classList.remove('open');
+            notesTargetId = null;
+        }
+
+        function saveNotes() {
+            if (!notesTargetId) return;
+            const p = players.find(x => x.id === notesTargetId);
+            if (!p) return;
+            p.notes = document.getElementById('notesInput').value.trim();
+            savePlayers();
+            renderRoster();
+            closeNotesModal();
+            showToast('SPARAT!');
+        }
+
+        function clearNotes() {
+            if (!notesTargetId) return;
+            const p = players.find(x => x.id === notesTargetId);
+            if (!p) return;
+            p.notes = '';
+            savePlayers();
+            renderRoster();
+            closeNotesModal();
+            showToast('RENSAT!');
         }
 
         function setSplitMethod(method) {
