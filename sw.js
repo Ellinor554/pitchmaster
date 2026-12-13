@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'pitchmaster-static-v1';
-const RUNTIME_CACHE = 'pitchmaster-runtime-v1';
+const STATIC_CACHE = 'pitchmaster-static-v2';
+const RUNTIME_CACHE = 'pitchmaster-runtime-v2';
 const APP_SHELL = [
   './',
   './index.html',
