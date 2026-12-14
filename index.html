@@ -1877,7 +1877,6 @@
                     : zone === 'bench'
                         ? 'bg-amber-900/30 border border-amber-500/20'
                         : 'bg-slate-700/40 border border-white/5';
-                const onPitchClick = isPitch ? `onclick="openSubModal(${p.id}, ${teamIdx})"` : '';
                 const positionTag = isPitch ? renderPositionTag(match.positions[p.id]) : '';
                 return `
                 <div class="player-slot ${cardClass} rounded-xl p-3 flex items-center justify-between gap-2"
@@ -1885,7 +1884,7 @@
                     data-from-zone="${zone}"
                     data-from-team="${teamIdx}"
                     data-drag-kind="matchplayer"
-                    ${onPitchClick}>
+                    data-pitch-team="${teamIdx}">
                     <div class="flex items-center gap-2 min-w-0 pointer-events-none flex-1">
                         <div class="w-2.5 h-2.5 rounded-full bg-${levelColor} shrink-0"></div>
                         <span class="font-bold text-sm truncate">${escapeHtml(p.name)}</span>
@@ -2520,10 +2519,7 @@
         let matchDragState = null;
 
         function onMatchDragStart(e) {
-            // Don't start a drag if it's a click on the pitch (which opens the sub modal).
-            // We let drag start; tap-to-sub is only triggered by onclick on stationary press.
-            // The browser's click event won't fire if a real drag happens, but to keep tap reliable
-            // we only start dragging once the pointer has actually moved a few px.
+            if (e.touches) e.preventDefault(); // prevent scroll & synthetic click from start
             const startEl = e.currentTarget;
             const touch = e.touches ? e.touches[0] : e;
             const startX = touch.clientX;
@@ -2564,9 +2560,9 @@
             }
 
             function onMove(me) {
+                if (me.touches) me.preventDefault();
                 maybeStart(me);
                 if (!matchDragState) return;
-                if (me.touches) me.preventDefault();
                 const t = me.touches ? me.touches[0] : me;
                 matchDragState.clone.style.left = (t.clientX - matchDragState.offsetX) + 'px';
                 matchDragState.clone.style.top = (t.clientY - matchDragState.offsetY) + 'px';
@@ -2592,15 +2588,18 @@
                 document.removeEventListener('mouseup', onEnd);
                 document.removeEventListener('touchmove', onMove);
                 document.removeEventListener('touchend', onEnd);
-                document.removeEventListener('touchcancel', onEnd);
+                document.removeEventListener('touchcancel', onCancel);
 
+                if (!started) {
+                    // tap without drag — open sub modal for pitch players
+                    if (fromZone === 'pitch') openSubModal(pid, fromTeam);
+                    return;
+                }
                 if (!matchDragState) return;
                 const ds = matchDragState;
                 matchDragState = null;
-
                 ds.el.classList.remove('dragging');
                 ds.clone.remove();
-
                 if (!ds.lastDropTarget) return;
                 ds.lastDropTarget.classList.remove('drag-over');
                 const toZone = ds.lastDropTarget.dataset.matchZone;
@@ -2610,10 +2609,24 @@
                 }
             }
 
+            function onCancel() {
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onEnd);
+                document.removeEventListener('touchmove', onMove);
+                document.removeEventListener('touchend', onEnd);
+                document.removeEventListener('touchcancel', onCancel);
+                if (!matchDragState) return;
+                const ds = matchDragState;
+                matchDragState = null;
+                if (ds.lastDropTarget) ds.lastDropTarget.classList.remove('drag-over');
+                ds.el.classList.remove('dragging');
+                ds.clone.remove();
+            }
+
             if (e.touches) {
                 document.addEventListener('touchmove', onMove, { passive: false });
                 document.addEventListener('touchend', onEnd);
-                document.addEventListener('touchcancel', onEnd);
+                document.addEventListener('touchcancel', onCancel);
             } else {
                 document.addEventListener('mousemove', onMove);
                 document.addEventListener('mouseup', onEnd);
