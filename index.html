@@ -872,7 +872,8 @@
                 list.innerHTML = '<p class="text-gray-500 italic text-center py-6 text-sm">Inga spelare än</p>';
                 return;
             }
-            list.innerHTML = players.map(p => {
+            const sorted = [...players].sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+            list.innerHTML = sorted.map(p => {
                 const levelColor = p.level === 'yellow' ? 'yellow-500' : p.level + '-500';
                 const levelLabel = p.level === 'blue' ? 'Blå' : p.level === 'yellow' ? 'Gul' : 'Röd';
                 const presentClass = p.present ? '' : 'player-absent';
